@@ -37,7 +37,8 @@ export function getStats(db, schoolId, { from, to, minRatings = 3 }) {
            COALESCE(SUM(f.comment != '' AND f.hidden = 0),0) AS comments, COALESCE(SUM(f.comment != '' AND f.hidden = 1),0) AS hidden
     FROM feedback f JOIN menu_items mi ON mi.id = f.item_id
     WHERE mi.school_id = ? AND mi.active = 1 AND mi.date BETWEEN ? AND ?`).get(schoolId, from, to);
-  const summary = { ratings: tot.n, avg: round(tot.avg), didnt_eat: tot.skipped, comments: tot.comments, hidden_comments: tot.hidden };
+  const gen = db.prepare('SELECT COALESCE(SUM(hidden = 0),0) AS c, COALESCE(SUM(hidden = 1),0) AS h FROM general_feedback WHERE school_id = ? AND date BETWEEN ? AND ?').get(schoolId, from, to);
+  const summary = { ratings: tot.n, avg: round(tot.avg), didnt_eat: tot.skipped, comments: tot.comments + gen.c, hidden_comments: tot.hidden + gen.h };
   return { range: { from, to }, summary, days, weeks, items: { all: items.sort((a, b) => a.name.localeCompare(b.name)), top, bottom, minRatings } };
 }
 
@@ -52,11 +53,16 @@ export function getDayDetail(db, schoolId, date) {
 }
 
 export function recentComments(db, schoolId, limit = 50) {
-  return db.prepare(`
+  const items = db.prepare(`
     SELECT f.id, mi.date, mi.meal, mi.name AS item, f.rating, f.didnt_eat, f.comment, f.hidden, f.updated_day
     FROM feedback f JOIN menu_items mi ON mi.id = f.item_id
     WHERE mi.school_id = ? AND f.comment != ''
     ORDER BY f.updated_day DESC, f.id DESC LIMIT ?`).all(schoolId, limit);
+  // "General" comments (days without a menu) get ids like "g12" so the hide route can tell them apart.
+  const general = db.prepare(`
+    SELECT 'g' || id AS id, date, 'General' AS meal, 'General' AS item, NULL AS rating, 0 AS didnt_eat, comment, hidden, updated_day, 1 AS general
+    FROM general_feedback WHERE school_id = ? ORDER BY updated_day DESC, id DESC LIMIT ?`).all(schoolId, limit);
+  return [...items, ...general].sort((a, b) => (a.updated_day === b.updated_day ? 0 : a.updated_day < b.updated_day ? 1 : -1)).slice(0, limit);
 }
 
 const csvCell = (v) => {
@@ -72,7 +78,9 @@ export function exportCsv(db, schoolId, { from, to }) {
     WHERE mi.school_id = ? AND mi.date BETWEEN ? AND ?
     ORDER BY mi.date, mi.id, f.id`).all(schoolId, from, to);
   const head = 'date,meal,item,rating,didnt_eat,comment,comment_hidden,submitted_day';
+  const gen = db.prepare('SELECT date, comment, hidden, updated_day FROM general_feedback WHERE school_id = ? AND date BETWEEN ? AND ? ORDER BY date, id').all(schoolId, from, to);
   const lines = rows.map((r) => [r.date, r.meal, r.name, r.rating, r.didnt_eat ? 'yes' : '', r.hidden ? '' : r.comment, r.hidden ? 'yes' : '', r.updated_day].map(csvCell).join(','));
+  for (const g of gen) lines.push([g.date, 'General', 'General', '', '', g.hidden ? '' : g.comment, g.hidden ? 'yes' : '', g.updated_day].map(csvCell).join(','));
   return [head, ...lines].join('\r\n') + '\r\n';
 }
 export { addDays };

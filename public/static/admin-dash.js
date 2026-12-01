@@ -63,7 +63,7 @@ function commentView(c) {
     c.hidden = c.hidden ? 0 : 1; row.classList.toggle('hidden', !!c.hidden); btn.textContent = c.hidden ? 'Unhide' : 'Hide';
   } }, c.hidden ? 'Unhide' : 'Hide');
   const row = h('div', { class: 'comment' + (c.hidden ? ' hidden' : '') },
-    h('p', { class: 'small' }, `${fmtDate(c.date)} - ${c.item}${c.didnt_eat ? " (didn't eat)" : c.rating ? ` - ${c.rating}/5` : ''}`),
+    h('p', { class: 'small' }, `${fmtDate(c.date)} - `, c.general ? h('span', { class: 'tag' }, 'General') : c.item, c.didnt_eat ? " (didn't eat)" : c.rating ? ` - ${c.rating}/5` : ''),
     h('p', {}, c.comment), btn);
   return row;
 }

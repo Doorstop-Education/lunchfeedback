@@ -53,12 +53,15 @@ function fetchClient(apiKey) {
   };
 }
 
-export async function openaiParse(input, { config, today, timezone, client }) {
+export async function openaiParse(input, { config, today, timezone, client, hint }) {
   if (!client && !config.openaiApiKey) throw new HttpError(503, "AI parsing isn't configured. Paste the menu as text instead.");
   if (input.kind === 'image' && input.data.length > 10 * 1024 * 1024) throw new HttpError(413, 'Images over 10 MB cannot be read. Please resize the photo or upload it as a PDF.');
   client ||= fetchClient(config.openaiApiKey);
   const weekday = new Date(today + 'T00:00:00Z').toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
-  const intro = { type: 'input_text', text: `Reference date (today): ${today} (${weekday}) in the school's time zone${timezone ? `, ${timezone}` : ''}. Extract the menu from the following ${input.kind === 'text' ? 'text' : 'file'}.` };
+  // The file name is untrusted user text: pass a cleaned, shortened copy and the range we guessed from it, as hints only.
+  const cleanName = hint?.filename ? String(hint.filename).replace(/[^\p{L}\p{N} ._()\-]/gu, ' ').slice(0, 100).trim() : '';
+  const hintText = hint?.range ? ` The file name ("${cleanName}") suggests the menu covers ${hint.range.from} to ${hint.range.to}; treat that as a hint and prefer the dates written in the menu.` : cleanName ? ` The file name is "${cleanName}".` : '';
+  const intro = { type: 'input_text', text: `Reference date (today): ${today} (${weekday}) in the school's time zone${timezone ? `, ${timezone}` : ''}.${hintText} Extract the menu from the following ${input.kind === 'text' ? 'text' : 'file'}.` };
   let content;
   if (input.kind === 'pdf') content = [intro, { type: 'input_file', filename: input.filename || 'menu.pdf', file_data: `data:application/pdf;base64,${input.data.toString('base64')}` }];
   else if (input.kind === 'image') content = [intro, { type: 'input_image', image_url: `data:${input.mediaType};base64,${input.data.toString('base64')}`, detail: 'high' }];

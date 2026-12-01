@@ -42,6 +42,7 @@ function render(data) {
     body.push(h('p', { class: 'notice' }, data.date === data.today ? 'No menu posted for today.' : `No menu posted for ${dayLabel(data.date, data.today)}.`));
     if (recent) body.push(h('button', { class: 'btn primary', type: 'button', onclick: () => load(recent) }, `Rate ${dayLabel(recent, data.today)} instead`));
     else body.push(h('p', { class: 'small' }, 'No menus have been posted in the last two weeks.'));
+    body.push(generalBox(data));
   } else {
     let meal = null;
     for (const item of data.items) {
@@ -57,6 +58,30 @@ function render(data) {
     h('label', { for: 'day' }, 'Pick another day'), select,
     h('section', { 'aria-label': 'Menu items' }, body),
     h('p', { class: 'small' }, 'Your answers are anonymous. ', h('a', { href: '/privacy' }, 'Privacy')));
+}
+
+// No menu for the day: students can still tell the kitchen anything (one comment per device per day).
+function generalBox(data) {
+  const text = h('textarea', { id: 'general', maxlength: data.maxComment, rows: 4, placeholder: 'What should the kitchen know? (no names or phone numbers)' });
+  text.value = data.general?.comment || '';
+  const count = h('span', { class: 'small' });
+  const upd = () => { count.textContent = `${text.value.length}/${data.maxComment}`; };
+  text.addEventListener('input', upd); upd();
+  const status = h('p', { class: 'status', role: 'status', 'aria-live': 'polite' });
+  const send = h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+    if (!text.value.trim()) { status.textContent = 'Write a comment first.'; return; }
+    send.disabled = true; status.textContent = 'Sending...';
+    try {
+      const r = await api(`/api/public/${encodeURIComponent(slug)}/general`, { method: 'POST', json: { date: data.date, comment: text.value } });
+      text.value = r.mine.comment; upd();
+      status.textContent = r.mine.filtered ? 'Sent. (Personal info or strong language was removed.)' : 'Sent. Thanks!';
+    } catch (e) { status.textContent = e.message; }
+    send.disabled = false;
+  } }, data.general ? 'Update comment' : 'Send to the kitchen');
+  return h('section', { class: 'general', 'aria-labelledby': 'general-h' },
+    h('h2', { id: 'general-h' }, 'Tell the kitchen anything'),
+    h('label', { for: 'general', class: 'sr' }, 'Your comment for the kitchen'), text, count,
+    h('div', { class: 'row' }, send), status);
 }
 
 function card(item, mine, maxComment) {

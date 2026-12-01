@@ -49,7 +49,7 @@ textarea { resize: vertical; }
 .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin: 16px 0; }
 .card { border-top: 1px solid var(--line-soft); padding: 20px 0; margin: 0; }
 .card:first-of-type { border-top: 0; }
-.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.sr { position:absolute !important; width:1px !important; height:1px !important; min-height:0 !important; padding:0 !important; border:0 !important; margin:-1px !important; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 .status { min-height: 1.4em; margin: 6px 0 0; color: var(--muted); font-size: .9rem; }
 summary { cursor:pointer; min-height:44px; display:flex; align-items:center; font-weight:500; }
 summary::before { content: "+"; margin-right: 10px; color: var(--muted); width: 12px; }
@@ -161,3 +161,73 @@ h2.flush { margin: 0 0 4px; }
 .merge legend { padding: 0; margin-bottom: 6px; font-size: .92rem; }
 .merge .opt { display: inline-flex; align-items: center; gap: 8px; margin: 0 20px 4px 0; min-height: 44px; font-weight: 400; font-size: 1rem; }
 .merge .opt input { width: 22px; height: 22px; accent-color: var(--ink); }
+
+/* drop zone, reading state */
+.drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; min-height: 180px; padding: 24px 16px; border: 2px dashed #b4bcc6; border-radius: 22px; background: var(--wash); cursor: pointer; transition: background .15s, border-color .15s; margin: 8px 0; }
+.drop:hover { background: #eef3fb; border-color: var(--accent); }
+.drop.over { background: #e3edfd; border-color: var(--accent); border-style: solid; }
+.drop:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.drop.filled { min-height: 96px; }
+.drop-title { font-size: 1.05rem; font-weight: 500; }
+.drop-title u { color: var(--accent); text-underline-offset: 3px; }
+.chip { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; padding: 6px 6px 6px 16px; border: 1px solid var(--line); border-radius: 999px; background: #fff; margin: 4px 0 8px; }
+.chip-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.chip-x { flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--wash); font-size: 1.3rem; line-height: 1; cursor: pointer; color: var(--fg); }
+.chip-x:hover { background: #e3e7ec; }
+.pastebox { margin: 8px 0; }
+.pastebox textarea { margin-top: 4px; }
+.reading { display: flex; gap: 16px; align-items: center; background: var(--g-sky); border-radius: 18px; padding: 18px 20px; margin: 12px 0; }
+.reading[hidden] { display: none; }
+.reading p { margin: 6px 0 0; }
+.reading-sub { color: #2b3340; }
+.spinner { width: 28px; height: 28px; flex: none; border-radius: 50%; border: 3px solid rgba(11,13,16,.15); border-top-color: var(--accent); animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; border-top-color: var(--accent); border-right-color: var(--accent); } .drop { transition: none; } }
+
+/* review calendar */
+.rangecard { background: var(--g-sky); border-radius: 18px; padding: 16px 20px; margin: 12px 0 16px; }
+.rg-line { margin: 0 0 8px; }
+.rg-inputs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.rg-inputs label { margin: 0; }
+.rg-inputs input { width: auto; min-width: 160px; background: #fff; }
+.rangecard .warn { margin: 10px 0 0; background: rgba(255,255,255,.8); }
+.linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; min-height: 32px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; margin: 4px 0 12px; }
+.seg button { border: 0; background: none; font: inherit; padding: 6px 16px; min-height: 40px; border-radius: 999px; cursor: pointer; color: var(--muted); }
+.seg button[aria-pressed=true] { background: var(--ink); color: #fff; }
+.weeks { display: grid; gap: 8px; margin: 8px 0; }
+.week-head { display: none; }
+.week { display: grid; gap: 8px; grid-template-columns: 1fr; }
+.dcell { display: grid; grid-template-columns: 6.2rem 1fr; gap: 8px; text-align: left; padding: 10px 12px; font: inherit; color: var(--fg); background: #fff; border: 1px solid var(--line-soft); border-radius: 14px; cursor: pointer; min-height: 52px; }
+.dcell:hover { border-color: #b4bcc6; }
+.dcell.has { background: #f3f7fe; border-color: #cfdcf5; }
+.dcell.sel { border: 2px solid var(--ink); padding: 9px 11px; }
+.dcell.today { box-shadow: 0 0 0 2px #b4bcc6; }
+.dcell.gap { border: 1.5px dashed #8a939d; }
+.dcell.past { opacity: .6; }
+.dcell.out { opacity: .55; border-style: dashed; }
+.dc-date { font-size: .85rem; font-weight: 500; color: var(--muted); }
+.dc-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: .9rem; }
+.dc-item { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dc-more, .dc-empty { color: var(--muted); font-size: .82rem; }
+.dcell .tag { align-self: flex-start; margin-top: 2px; }
+@media (min-width: 720px) {
+  .week-head { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; font-size: .8rem; color: var(--muted); text-align: center; }
+  .week { grid-template-columns: repeat(5, 1fr); }
+  .dcell { display: flex; flex-direction: column; min-height: 118px; gap: 6px; }
+}
+.dayedit { border-top: 1px solid var(--line-soft); margin-top: 12px; padding: 16px 0; }
+.dayedit h3.flush { margin: 0; flex: 1; font-size: 1.1rem; font-weight: 500; }
+.dayedit .row input[type=date] { width: auto; min-width: 170px; }
+.dayrows { display: flex; flex-direction: column; gap: 10px; margin: 10px 0; }
+.dr { display: grid; grid-template-columns: 1fr; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line-soft); }
+.dr:first-child { border-top: 0; }
+.dr button { justify-self: start; }
+.dr input { min-height: 44px; padding: 6px 12px; }
+@media (min-width: 720px) { .dr { grid-template-columns: 9rem 1.4fr 1fr auto; border-top: 0; padding: 0; } }
+.general { border-top: 1px solid var(--line-soft); margin-top: 24px; padding-top: 4px; }
+.general h2 { margin-top: 1em; }
+.comment .tag { margin-left: 6px; }
+
+.dayrows > .btn { align-self: flex-start; }
+@media (max-width: 719px) { .dcell:not(.has):not(.sel):not(.today):not(.gap):not(.inrange) { display: none; } }

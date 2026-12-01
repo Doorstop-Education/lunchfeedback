@@ -1,0 +1,27 @@
+/* Sign-up and log-in sheet over a blurred copy of the landing page */
+body.authpage { overflow: hidden; height: 100vh; height: 100dvh; }
+.backdrop { position: fixed; inset: 0; overflow: hidden; pointer-events: none; user-select: none; }
+.backdrop .frame { margin-top: 0; }
+.scrim { position: fixed; inset: 0; background: rgba(255,255,255,.55); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .scrim { background: rgba(255,255,255,.93); } }
+.sheet-wrap { position: fixed; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0; overflow-y: auto; }
+@media (min-width: 560px) { .sheet-wrap { align-items: center; padding: 24px; } }
+.sheet { position: relative; width: 100%; max-width: 440px; background: #fff; border-radius: 24px 24px 0 0; padding: 28px 24px 24px; box-shadow: 0 24px 80px rgba(11,13,16,.2), 0 0 0 1px rgba(11,13,16,.06); max-height: 100%; overflow-y: auto; }
+@media (min-width: 560px) { .sheet { border-radius: 24px; padding: 32px; } }
+.sheet h1 { font-size: 1.6rem; margin: 6px 0 6px; }
+.sheet .sub { color: var(--muted); margin: 0 0 4px; }
+.sheet-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.sheet-top .brand-link { font-size: 1rem; }
+.sheet .close { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; margin-right: -8px; color: var(--muted); text-decoration: none; font-size: .92rem; }
+.sheet .close:hover { color: var(--fg); }
+.stepbar { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0; margin: 4px 0 18px; font-size: .85rem; }
+.stepbar li { display: block; color: var(--muted); }
+.stepbar li::before { content: ""; display: block; height: 4px; border-radius: 2px; background: var(--line-soft); margin-bottom: 8px; }
+.stepbar li.done::before { background: var(--ink); }
+.stepbar li.cur::before { background: var(--accent); }
+.stepbar li.cur, .stepbar li.done { color: var(--fg); }
+.stepbar b { font-weight: 500; margin-right: 6px; }
+.sheet .switch { margin: 18px 0 0; text-align: center; font-size: .95rem; }
+.sheet .switch button { background: none; border: 0; padding: 0 2px; font: inherit; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; min-height: 44px; }
+.sheet .fine { font-size: .82rem; color: var(--muted); margin-top: 14px; }
+.sheet .btn.block { margin-top: 20px; }

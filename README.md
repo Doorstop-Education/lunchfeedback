@@ -24,6 +24,7 @@ Without seeding: open `/signup`, create an account, add your school, then go to 
 2. **Menu upload**: PDF, image (PNG/JPEG/WebP/GIF), DOCX, XLSX, CSV/TSV, TXT, or pasted text. Files are sniffed by content, not just extension. The parser returns dated items (date, meal/station, name, notes), staff review and edit them, then publish. Publishing replaces the menu for the dates in the draft; removed items are deactivated rather than deleted so past feedback survives.
 3. **Students** open `/<slug>`: today's menu, 1-5 faces per item, optional 200-character comment, "I didn't eat it", and a day picker for the last 14 days.
 4. **Dashboard** (`/admin`): averages per day and per item, weekly trend, most/least liked, recent comments (hide/unhide), CSV export.
+4b. **No menu today?** Students get a "Tell the kitchen anything" box; those comments show in Recent comments as General and in the CSV.
 5. **Flyer**: `/<slug>/flyer?size=letter|a4` (add `&layout=2up` for two per page; print CSS, use Print -> Save as PDF) and `/<slug>/flyer.svg?download=1`. QR codes are generated locally.
 6. **Staff onboarding**: a skippable 5-step guide and a first-run checklist on the dashboard. State is stored per account (`GET /api/me`, `PATCH /api/me/onboarding`); `POST /api/menu/sample` loads a sample week as a draft.
 
@@ -38,7 +39,7 @@ Fonts: Geist (SIL OFL, see `public/fonts/OFL.txt`) is self-hosted as woff2; noth
 | `PUBLIC_URL` | request Host | Canonical origin used in QR codes, e.g. `https://lunch.example.org`. **Set this in production.** |
 | `PARSER` | `openai` if a key exists or in production, else `mock` | `openai` or `mock` (deterministic, offline). |
 | `OPENAI_API_KEY` | none | Read from the environment only. Never stored or logged. |
-| `OPENAI_MODEL` | `gpt-6.1-terra` | Model for parsing. |
+| `OPENAI_MODEL` | `gpt-6-luna` | Model for parsing. |
 | `OPENAI_REASONING_EFFORT` | `medium` | Reasoning effort for parsing. |
 | `MAX_UPLOAD_MB` | `10` | Upload limit (images over 10 MB are refused by the API step with a friendly message). |
 | `APP_SECRET` | random per start | Keys the daily-rotating IP hash. |

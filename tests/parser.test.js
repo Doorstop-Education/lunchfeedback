@@ -95,7 +95,7 @@ test('OpenAI path sends a strict structured-output request and validates the res
   const client = { responses: { create: async (req) => { seen = req; return reply({ items: [{ date: '2026-12-01', meal: 'Lunch', name: 'Pizza', notes: '' }, { date: 'bad', meal: 'Lunch', name: 'x', notes: '' }], warnings: ['year guessed'] }); } } };
   const cfg = loadConfig({ OPENAI_API_KEY: 'k' });
   const r = await parseMenu({ file: { filename: 'm.pdf', data: Buffer.from('%PDF-1.4 x') }, config: cfg, today, client });
-  assert.equal(seen.model, 'gpt-6.1-terra');
+  assert.equal(seen.model, 'gpt-6-luna');
   assert.deepEqual(seen.reasoning, { effort: 'medium' });
   assert.equal(seen.store, false);
   assert.equal(seen.text.format.type, 'json_schema');

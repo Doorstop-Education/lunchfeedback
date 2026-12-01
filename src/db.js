@@ -58,6 +58,17 @@ CREATE TABLE IF NOT EXISTS feedback (
   updated_day TEXT NOT NULL,
   UNIQUE (item_id, device_hash)
 );
+CREATE TABLE IF NOT EXISTS general_feedback (
+  id INTEGER PRIMARY KEY,
+  school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  device_hash TEXT NOT NULL,
+  comment TEXT NOT NULL,
+  hidden INTEGER NOT NULL DEFAULT 0,
+  created_day TEXT NOT NULL,
+  updated_day TEXT NOT NULL,
+  UNIQUE (school_id, date, device_hash)
+);
 `;
 
 export function openDb(path) {

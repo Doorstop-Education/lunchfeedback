@@ -23,7 +23,7 @@ export function loadConfig(env = process.env, overrides = {}) {
     publicUrl, // e.g. https://lunch.example.org ; used for QR codes. Falls back to the request Host.
     parser, // 'openai' | 'mock'
     openaiApiKey: apiKey,
-    model: env.OPENAI_MODEL || 'gpt-6.1-terra',
+    model: env.OPENAI_MODEL || 'gpt-6-luna',
     reasoningEffort: env.OPENAI_REASONING_EFFORT || 'medium',
     maxUploadBytes: Number(env.MAX_UPLOAD_MB || 10) * 1024 * 1024,
     trustProxy: env.TRUST_PROXY === '1',

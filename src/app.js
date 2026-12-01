@@ -9,7 +9,8 @@ import { generateSlug, isValidSlug, RESERVED } from './slug.js';
 import { RateLimiter } from './ratelimit.js';
 import { hashPassword, verifyPassword, DUMMY_HASH, randomToken, sha256, safeEqual, hashIp, validEmail } from './security.js';
 import { readBody, parseJson, parseMultipart, parseCookies, serializeCookie, sendJson, sendText } from './http.js';
-import { submitFeedback } from './feedback.js';
+import { submitFeedback, submitGeneral } from './feedback.js';
+import { inferRange, itemSpan } from './parser/filename.js';
 import { getStats, getDayDetail, recentComments, exportCsv } from './stats.js';
 import { flyerHtml, flyerSvg } from './flyer.js';
 import { faceSvg } from '../public/static/faces.js';
@@ -209,7 +210,7 @@ export function createApp({ config, db, now = () => new Date(), parseMenuFn = pa
       return db.prepare('INSERT INTO drafts (school_id, source_name, source_type, parser, warnings_json, items_json, created_at) VALUES (?,?,?,?,?,?,?)')
         .run(school.id, result.sourceName, result.sourceType, result.parser, JSON.stringify(result.warnings), JSON.stringify(result.items), now().toISOString()).lastInsertRowid;
     });
-    return { status: 201, body: { draft: { id: Number(id), sourceName: result.sourceName, parser: result.parser, warnings: result.warnings, items: result.items, analysis: analyzeItems(school, result.items) } } };
+    return { status: 201, body: { draft: { id: Number(id), sourceName: result.sourceName, parser: result.parser, warnings: result.warnings, items: result.items, analysis: analyzeItems(school, result.items), coverage: coverageOf(school, result.sourceName, result.sourceType, result.items) } } };
   });
 
   // One-click sample menu for first-time staff: this week's sample items become a draft to review and publish.
@@ -237,11 +238,18 @@ export function createApp({ config, db, now = () => new Date(), parseMenuFn = pa
     }
     return out;
   }
+  // The dates a draft covers: from the file name when it gives a hint, otherwise from the dates found in the menu.
+  function coverageOf(school, sourceName, sourceType, items) {
+    const span = itemSpan(items);
+    const hint = sourceType === 'paste' || sourceType === 'sample' ? null : inferRange(sourceName, schoolToday(school));
+    const range = hint ? { from: hint.from, to: hint.to } : span;
+    return { from: range?.from || null, to: range?.to || null, source: hint ? 'file name' : 'menu dates', hint: hint ? { from: hint.from, to: hint.to } : null, span };
+  }
   const loadDraft = (school) => {
     const d = db.prepare('SELECT * FROM drafts WHERE school_id = ? ORDER BY id DESC LIMIT 1').get(school.id);
     if (!d) return d;
     const items = JSON.parse(d.items_json);
-    return { id: d.id, sourceName: d.source_name, parser: d.parser, warnings: JSON.parse(d.warnings_json), items, analysis: analyzeItems(school, items) };
+    return { id: d.id, sourceName: d.source_name, parser: d.parser, warnings: JSON.parse(d.warnings_json), items, analysis: analyzeItems(school, items), coverage: coverageOf(school, d.source_name, d.source_type, items) };
   };
   route('POST', '/api/menu/analyze', { auth: true }, async (ctx) => {
     const school = requireSchool(ctx);
@@ -269,8 +277,15 @@ export function createApp({ config, db, now = () => new Date(), parseMenuFn = pa
   route('POST', '/api/menu/publish', { auth: true }, async (ctx) => {
     const school = requireSchool(ctx);
     const body = await ctx.json();
-    const { items } = normalizeItems(body.items ?? loadDraft(school)?.items);
-    if (!items.length) throw new HttpError(400, 'There are no items to publish.');
+    let { items } = normalizeItems(body.items ?? loadDraft(school)?.items);
+    // Items outside the confirmed date range are left out (the review screen flags them first).
+    let excluded = 0;
+    const rg = body.range;
+    if (rg && isYmd(rg.from) && isYmd(rg.to) && rg.from <= rg.to) {
+      const keep = items.filter((i) => i.date >= rg.from && i.date <= rg.to);
+      excluded = items.length - keep.length; items = keep;
+    }
+    if (!items.length) throw new HttpError(400, excluded ? 'All items are outside the date range you chose.' : 'There are no items to publish.');
     const analysis = analyzeItems(school, items);
     const asked = body.decisions && typeof body.decisions === 'object' ? body.decisions : {};
     const decide = (d) => (asked[d] === 'keep' || asked[d] === 'replace' ? asked[d] : analysis[d].defaultDecision);
@@ -287,7 +302,7 @@ export function createApp({ config, db, now = () => new Date(), parseMenuFn = pa
       for (const i of items) if (write.has(i.date)) upsert.run(school.id, i.date, i.meal, i.name, i.notes);
       db.prepare('DELETE FROM drafts WHERE school_id = ?').run(school.id);
     });
-    return { body: { ok: true, published: items.filter((i) => write.has(i.date)).length, days: write.size, added: added.length, replaced: replaced.length, kept: kept.length } };
+    return { body: { ok: true, published: items.filter((i) => write.has(i.date)).length, days: write.size, added: added.length, replaced: replaced.length, kept: kept.length, excluded } };
   });
 
   // Which upcoming school days have a menu, where the gaps are, and when the menu runs out.
@@ -334,7 +349,10 @@ export function createApp({ config, db, now = () => new Date(), parseMenuFn = pa
   route('POST', '/api/comments/:id/hide', { auth: true }, async (ctx) => {
     const school = requireSchool(ctx);
     const b = await ctx.json();
-    const res = db.prepare('UPDATE feedback SET hidden = ? WHERE id = ? AND item_id IN (SELECT id FROM menu_items WHERE school_id = ?)').run(b.hidden === false ? 0 : 1, Number(ctx.params.id) || 0, school.id);
+    const hid = b.hidden === false ? 0 : 1;
+    const res = /^g\d+$/.test(ctx.params.id)
+      ? db.prepare('UPDATE general_feedback SET hidden = ? WHERE id = ? AND school_id = ?').run(hid, Number(ctx.params.id.slice(1)), school.id)
+      : db.prepare('UPDATE feedback SET hidden = ? WHERE id = ? AND item_id IN (SELECT id FROM menu_items WHERE school_id = ?)').run(hid, Number(ctx.params.id) || 0, school.id);
     if (!res.changes) throw new HttpError(404, 'Comment not found.');
     return { body: { ok: true } };
   });
@@ -363,7 +381,9 @@ export function createApp({ config, db, now = () => new Date(), parseMenuFn = pa
         mine[f.item_id] = { rating: f.rating, didnt_eat: !!f.didnt_eat, comment: f.comment };
       }
     }
-    return { body: { school: { name: school.name, city: school.city }, today, date, days, items, mine, maxComment: 200 } };
+    let general = null;
+    if (did && !items.length) general = db.prepare('SELECT comment FROM general_feedback WHERE school_id = ? AND date = ? AND device_hash = ?').get(school.id, date, sha256(did)) || null;
+    return { body: { school: { name: school.name, city: school.city }, today, date, days, items, mine, general, maxComment: 200 } };
   });
 
   route('POST', '/api/public/:slug/feedback', {}, async (ctx) => {
@@ -379,6 +399,23 @@ export function createApp({ config, db, now = () => new Date(), parseMenuFn = pa
     const deviceHash = sha256(did);
     limit('fbd:' + deviceHash, config.limits.feedbackDevice);
     const out = submitFeedback(db, { school, itemId: b.item_id, deviceHash, rating: b.rating, didntEat: b.didnt_eat, comment: b.comment, today: schoolToday(school), windowDays: config.windowDays });
+    return { body: { ok: true, mine: out } };
+  });
+
+  route('POST', '/api/public/:slug/general', {}, async (ctx) => {
+    const school = schoolBySlug(ctx.params.slug);
+    if (!school) throw new HttpError(404, 'School not found.');
+    limit('fb:' + ctx.ipHash, config.limits.feedback);
+    const b = await ctx.json();
+    let did = ctx.cookies.did;
+    if (!did || !/^[A-Za-z0-9_-]{20,64}$/.test(did)) {
+      did = randomToken(24);
+      ctx.setCookies.push(serializeCookie('did', did, { maxAge: 365 * 86400, secure: config.secureCookies }));
+    }
+    const deviceHash = sha256(did);
+    limit('fbd:' + deviceHash, config.limits.feedbackDevice);
+    const today = schoolToday(school);
+    const out = submitGeneral(db, { school, date: typeof b.date === 'string' ? b.date : today, deviceHash, comment: b.comment, today, windowDays: config.windowDays });
     return { body: { ok: true, mine: out } };
   });
 
@@ -401,7 +438,15 @@ export function createApp({ config, db, now = () => new Date(), parseMenuFn = pa
   };
   const html = (ctx, name, status = 200) => sendText(ctx.res, status, page(name), 'text/html; charset=utf-8', { 'Cache-Control': 'no-cache' });
   // {{face:N}} / {{face:N:filled}} tokens in landing.html become the shared rating-face SVGs.
-  const landing = (ctx) => sendText(ctx.res, 200, String(page('landing.html')).replace(/\{\{face:([1-5])(:filled)?(?::(\d+))?\}\}/g, (_, n, f, sz) => faceSvg(Number(n), { filled: !!f, size: sz ? Number(sz) : 40 })), 'text/html; charset=utf-8', { 'Cache-Control': 'no-cache' });
+  const withFaces = (t) => t.replace(/\{\{face:([1-5])(:filled)?(?::(\d+))?\}\}/g, (_, n, f, sz) => faceSvg(Number(n), { filled: !!f, size: sz ? Number(sz) : 40 }));
+  const landing = (ctx) => sendText(ctx.res, 200, withFaces(String(page('landing.html'))), 'text/html; charset=utf-8', { 'Cache-Control': 'no-cache' });
+  // Sign-up and log-in open as a sheet over a blurred copy of the landing page.
+  const authPage = (ctx) => {
+    const land = withFaces(String(page('landing.html')));
+    const a = land.indexOf('<div class="frame">'), b = land.lastIndexOf('</div>\n</body>');
+    const backdrop = a >= 0 && b > a ? land.slice(a + '<div class="frame">'.length, b) : '';
+    return sendText(ctx.res, 200, String(page('auth.html')).replace('<!--backdrop-->', backdrop), 'text/html; charset=utf-8', { 'Cache-Control': 'no-cache' });
+  };
   // When the signed-in school owner opens the printable flyer or downloads it, remember that for the first-run checklist.
   const noteFlyerOpened = (ctx, school) => {
     const s = loadSession(ctx);
@@ -469,7 +514,7 @@ export function createApp({ config, db, now = () => new Date(), parseMenuFn = pa
       if (path.startsWith('/static/')) return staticFile(ctx, path) || notFound(ctx);
       if (path.startsWith('/fonts/')) return fontFile(ctx, path) || notFound(ctx);
       if (path === '/') return landing(ctx);
-      if (path === '/login' || path === '/signup') return html(ctx, 'auth.html');
+      if (path === '/login' || path === '/signup') return authPage(ctx);
       if (path === '/admin' || path.startsWith('/admin/')) return html(ctx, 'admin.html');
       if (path === '/privacy') return sendText(res, 200, privacyHtml(readFileSync(join(ROOT, 'PRIVACY.md'), 'utf8')), 'text/html; charset=utf-8', { 'Cache-Control': 'no-cache' });
       if (path === '/healthz') return sendText(res, 200, 'ok');
