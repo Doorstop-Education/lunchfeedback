@@ -1,0 +1,57 @@
+# Template: deploy/cloudflare-only.sh fills in the domain, the Cloudflare ranges and the TLS settings and writes /etc/caddy/Caddyfile.
+# The site is served only through Cloudflare: connections from anywhere else are closed (the firewall enforces it too).
+{
+	servers {
+		trusted_proxies static __CLOUDFLARE_IPS__
+		client_ip_headers CF-Connecting-IP
+	}
+}
+
+(cloudflare_only) {
+	@direct not remote_ip __CLOUDFLARE_IPS__
+	abort @direct
+}
+
+__DOMAIN__ {
+	import cloudflare_only
+	__TLS__
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+	# Menu uploads are capped at MAX_UPLOAD_MB (10 MB by default) plus form overhead. Keep this in step with it.
+	request_body {
+		max_size 11MB
+	}
+	reverse_proxy 127.0.0.1:3000 {
+		# The app trusts the last X-Forwarded-For hop (TRUST_PROXY=1). Replace whatever the client sent with the visitor
+		# address Cloudflare saw (connections from anywhere but Cloudflare are closed above), so it cannot be spoofed.
+		header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+	}
+	log {
+		output file /var/log/caddy/lunch-feedback.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+		# Keep paths and status codes; drop query strings, cookies and headers.
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "\?.*$" ""
+				request>headers delete
+				request>remote_ip delete
+				request>client_ip delete
+				resp_headers delete
+			}
+		}
+	}
+}
+
+www.__DOMAIN__ {
+	import cloudflare_only
+	__TLS__
+	redir https://__DOMAIN__{uri} permanent
+}

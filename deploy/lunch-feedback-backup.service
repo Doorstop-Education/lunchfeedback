@@ -1,0 +1,16 @@
+# Daily consistent copy of the SQLite database (uses SQLite's online backup, safe while the app runs).
+[Unit]
+Description=Back up the Lunch Feedback database
+
+[Service]
+Type=oneshot
+User=lunch
+Group=lunch
+UMask=0077
+ExecStart=/bin/sh -c 'f=/var/backups/lunch-feedback/lunch-$(date +%%F).db; rm -f "$f"; sqlite3 /var/lib/lunch-feedback/lunch.db ".backup $f" && find /var/backups/lunch-feedback -name "lunch-*.db" -mtime +14 -delete'
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/backups/lunch-feedback /var/lib/lunch-feedback
+CapabilityBoundingSet=

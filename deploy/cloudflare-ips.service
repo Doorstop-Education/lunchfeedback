@@ -1,0 +1,8 @@
+[Unit]
+Description=Refresh Cloudflare IP ranges for Lunch Feedback's firewall and Caddy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /usr/local/sbin/lunch-cloudflare-only

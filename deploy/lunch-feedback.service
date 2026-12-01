@@ -1,0 +1,42 @@
+# Lunch Feedback app. deploy/setup.sh copies this to /etc/systemd/system/.
+[Unit]
+Description=Lunch Feedback
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=lunch
+Group=lunch
+WorkingDirectory=/opt/lunch-feedback
+# APP_SECRET, PUBLIC_URL, OPENAI_API_KEY, PARSER, PORT, HOST, DATA_DIR, TRUST_PROXY live in this file.
+EnvironmentFile=/etc/lunch-feedback/env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning src/server.js
+Restart=on-failure
+RestartSec=3
+UMask=0077
+
+# Hardening: the app writes only its data directory and reaches the network only for the AI API (and Caddy on localhost).
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/lunch-feedback
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target
